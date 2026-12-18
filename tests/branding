@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+source packages/mote-branding/PKGBUILD
+pkgdir="$work/image"
+mkdir "$work/src"
+cp branding/icons/*.svg branding/fastfetch/* branding/{mote-fetch,os-release} "$work/src/"
+cd "$work/src"
+for i in "${!source[@]}"; do
+    printf '%s  %s\n' "${sha256sums[i]}" "${source[i]}" | shasum -a 256 -c -
+done
+build
+package
+[[ ! -e "$pkgdir/usr/lib/os-release" && ! -e "$pkgdir/etc/os-release" ]]
+cmp config.jsonc "$pkgdir/etc/fastfetch/config.jsonc"
+grep -qx 'LOGO=mote-logo' "$pkgdir/usr/share/mote/os-release"
+for n in 16 24 32 48 64 128 256 512; do
+    [[ $(file "$pkgdir/usr/share/icons/hicolor/${n}x${n}/apps/mote-logo.png") == *"$n x $n"* ]]
+done
+cd "$work"
+for cmd in "$root/branding/mote-fetch" "$pkgdir/usr/bin/mote-fetch"; do
+    for variant in logo small ascii; do
+        "$cmd" "$variant" --pipe false -s os > output
+        while IFS= read -r line; do
+            grep -Fq -- "$line" output
+        done < "$root/branding/fastfetch/$variant.txt"
+        grep -Fq '38;2;112;214;188' output
+    done
+done
+echo 'OK: source hashes, staged package, PNG dimensions, Fastfetch variants and color'

@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+case "$0" in
+  */*) self=$0 ;;
+  *) self=$(command -v "$0") ;;
+esac
+base=$(CDPATH='' cd -P "$(dirname "$self")" && pwd)
+if [ -f "$base/fastfetch/config.jsonc" ]; then
+    assets=$base/fastfetch
+else
+    assets=$base/../share/mote/fastfetch
+fi
+case ${1:-} in
+    small|ascii|logo) variant=$1; shift ;;
+    *) variant=logo ;;
+esac
+exec fastfetch --config "$assets/config.jsonc" --logo "$assets/$variant.txt" "$@"

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+if [[ ${1:-} == --checksums ]]; then
+    # Only update after reviewing changes to the source artwork.
+    source packages/mote-branding/PKGBUILD
+    printf 'sha256sums=(\n'
+    for f in "${source[@]}"; do
+        shasum -a 256 "$(find branding -type f -name "$f")" | awk '{print "    \047" $1 "\047"}'
+    done
+    echo ')'
+    exit
+fi
+if ! command -v makepkg >/dev/null; then
+    echo 'Requires an Arch Linux builder with makepkg. For local checks run tests/branding.' >&2
+    exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp packages/mote-branding/PKGBUILD branding/icons/*.svg branding/fastfetch/* branding/{mote-fetch,os-release} "$work/"
+mkdir -p dist
+export PKGDEST="$root/dist"
+cd "$work"
+makepkg --cleanbuild "$@"

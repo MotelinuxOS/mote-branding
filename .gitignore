@@ -1,0 +1,11 @@
+.DS_Store
+.env*
+*.key
+*.pem
+*.log
+*.sig
+*.pkg.tar.*
+/dist/
+/build/
+/src/
+/pkg/
