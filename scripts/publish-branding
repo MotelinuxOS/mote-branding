@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=MotelinuxOS/mote-branding
+tag=v0.1.0-2
+base=dist/mote-branding-0.1.0-2
+[[ $(git branch --show-current) == main ]]
+git diff --quiet HEAD --
+gh auth status >/dev/null
+gh repo view "$repo" --json visibility -q .visibility
+tests/branding
+scripts/export-branding
+git push origin main
+sha=$(git rev-parse HEAD)
+for _ in {1..12}; do
+    run=$(gh run list -R "$repo" -w branding.yml --commit "$sha" --event push --limit 1 --json databaseId -q '.[0].databaseId // empty')
+    [[ -n $run ]] && break
+    sleep 5
+done
+[[ -n $run ]] || { echo 'No CI run for this commit' >&2; exit 1; }
+gh run watch "$run" -R "$repo" --exit-status
+gh release create "$tag" -R "$repo" --target "$sha" --title "Mote Branding $tag" \
+    --notes 'Fastfetch · Windows / macOS / Linux. Requires Fastfetch. Includes portable assets and temporary preview scripts.' \
+    "$base".{zip,zip.sha256,tar.gz,tar.gz.sha256} dist/mote-online.{sh,ps1}

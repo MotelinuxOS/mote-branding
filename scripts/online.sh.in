@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+variant=${1:-logo}
+case "$variant" in logo|small|ascii) ;; *) echo 'Usage: sh mote-online.sh [logo|small|ascii]' >&2; exit 2;; esac
+command -v fastfetch >/dev/null || { echo 'Install fastfetch first.' >&2; exit 1; }
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+name=mote-branding-@VERSION@
+curl -fsSL --proto '=https' --proto-redir '=https' --max-time 90 "https://github.com/MotelinuxOS/mote-branding/releases/download/v@VERSION@/$name.tar.gz" -o "$dir/bundle"
+if command -v sha256sum >/dev/null; then
+    digest=$(sha256sum "$dir/bundle")
+else
+    digest=$(shasum -a 256 "$dir/bundle")
+fi
+[ "${digest%% *}" = '@HASH@' ] || { echo 'SHA256 mismatch' >&2; exit 1; }
+tar -xzf "$dir/bundle" -C "$dir"
+sh "$dir/$name/mote-fetch" "$variant"

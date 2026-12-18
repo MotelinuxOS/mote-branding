@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Export verified source assets, never the developer's full working tree.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source packages/mote-branding/PKGBUILD
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+name="$pkgname-$pkgver-$pkgrel"
+mkdir -p "$work/$name" dist
+for i in "${!source[@]}"; do
+    f=${source[i]}
+    case "$f" in
+        os-release) continue ;;
+        mote-logo*.svg) path=icons/$f ;;
+        *.svg) path=crystal/$f ;;
+        mote-fetch|MOTE-LICENSE.txt|MIT-legacy.txt) path=$f ;;
+        *) path=fastfetch/$f ;;
+    esac
+    mkdir -p "$work/$name/$(dirname "$path")"
+    cp -L "branding/$path" "$work/$name/$path"
+    printf '%s  %s\n' "${sha256sums[i]}" "$work/$name/$path" | shasum -a 256 -c - >/dev/null
+done
+chmod 755 "$work/$name/mote-fetch"
+cp branding/mote-fetch.ps1 README.md "$work/$name/"
+COPYFILE_DISABLE=1 tar -czf "$work/$name.tar.gz" -C "$work" "$name"
+(cd "$work" && zip -q -X -r "$name.zip" "$name")
+mv "$work/$name.tar.gz" "$work/$name.zip" dist/
+cd dist
+shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+shasum -a 256 "$name.zip" > "$name.zip.sha256"
+for ext in sh ps1; do
+    archive="$name.tar.gz"
+    if [[ $ext == ps1 ]]; then archive="$name.zip"; fi
+    digest=$(cut -d ' ' -f1 "$archive.sha256")
+    sed -e "s/@VERSION@/$pkgver-$pkgrel/g" -e "s/@HASH@/$digest/g" "../scripts/online.$ext.in" > "mote-online.$ext"
+done

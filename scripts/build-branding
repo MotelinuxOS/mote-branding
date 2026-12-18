@@ -18,7 +18,9 @@ if ! command -v makepkg >/dev/null; then
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp packages/mote-branding/PKGBUILD branding/icons/*.svg branding/fastfetch/* branding/{mote-fetch,os-release} "$work/"
+cp packages/mote-branding/PKGBUILD branding/icons/mote-logo{,-symbolic,-white}.svg branding/fastfetch/{logo.txt,small.txt,ascii.txt,config.jsonc} \
+    branding/crystal/{mote-files,mote-settings,mote-store,mote-terminal,search-symbolic,battery-symbolic,volume-symbolic,wifi-symbolic}.svg \
+    branding/{MOTE-LICENSE,MIT-legacy}.txt branding/{mote-fetch,os-release} "$work/"
 mkdir -p dist
 export PKGDEST="$root/dist"
 cd "$work"

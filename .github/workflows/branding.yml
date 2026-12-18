@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Prepare disposable Arch environment
         run: |
-          pacman -Syu --noconfirm --needed base-devel git perl librsvg hicolor-icon-theme fastfetch shellcheck
+          pacman -Syu --noconfirm --needed base-devel git perl librsvg hicolor-icon-theme fastfetch shellcheck zip unzip
           useradd -m builder
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -27,13 +27,67 @@ jobs:
         run: |
           set -eu
           install -d -o builder -g builder /home/builder/project
-          cp -R branding packages scripts tests /home/builder/project/
+          cp -R README.md branding packages scripts tests /home/builder/project/
           cd /home/builder/project
-          runuser -u builder -- shellcheck -x branding/mote-fetch scripts/build-branding tests/branding tests/branding-arch
+          runuser -u builder -- shellcheck -x branding/mote-fetch scripts/build-branding scripts/export-branding tests/branding tests/branding-arch
           runuser -u builder -- tests/branding
+          runuser -u builder -- scripts/export-branding
           runuser -u builder -- scripts/build-branding --noconfirm
+      - name: Stage portable bundle
+        run: |
+          mkdir -p dist
+          cp /home/builder/project/dist/*.zip* dist/
+          cd dist
+          shasum -a 256 -c *.zip.sha256
+          unzip -q '*.zip' -d 'Mote preview'
+          for mode in logo small ascii; do
+            "Mote preview"/mote-*/mote-fetch "$mode" --pipe false -s os > result
+            grep -Fq "$(head -1 "Mote preview"/mote-*/fastfetch/"$mode.txt")" result
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mote-fetch-portable
+          path: dist/*.zip*
+          if-no-files-found: error
       - name: Install and verify in container
         run: |
           cd /home/builder/project
           pacman -U --noconfirm dist/mote-branding-*.pkg.tar.zst
           runuser -u builder -- tests/branding-arch
+
+  portable:
+    needs: arch
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mote-fetch-portable
+      - name: Install Fastfetch on Windows
+        if: runner.os == 'Windows'
+        run: choco install fastfetch -y --no-progress
+      - name: Install Fastfetch on macOS
+        if: runner.os == 'macOS'
+        run: brew install fastfetch
+      - name: Check portable logo variants
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+          $zip = Get-Item *.zip
+          $hash = (Get-Content "$($zip.FullName).sha256").Split(' ')[0]
+          if ((Get-FileHash $zip.FullName).Hash -ne $hash) { throw 'Checksum mismatch' }
+          Expand-Archive $zip.FullName 'Mote preview'
+          $dir = (Get-Item 'Mote preview/mote-*').FullName
+          foreach ($variant in 'logo','small','ascii') {
+            $result = & "$dir/mote-fetch.ps1" $variant -FastfetchArgs @('--pipe','false','-s','os')
+            $line = Get-Content "$dir/fastfetch/$variant.txt" -First 1 -Encoding utf8
+            if ($LASTEXITCODE -ne 0 -or !($result -join "`n").Contains($line)) { throw $variant }
+            if (!$IsWindows) {
+              chmod +x "$dir/mote-fetch"
+              $result = & "$dir/mote-fetch" $variant --pipe false -s os
+              if ($LASTEXITCODE -ne 0 -or !($result -join "`n").Contains($line)) { throw $variant }
+            }
+          }

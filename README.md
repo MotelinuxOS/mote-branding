@@ -1,6 +1,23 @@
-# Mote Linux · C 方案
+# Mote Linux · 品牌资源 0.1.0-2
 
 透明六边形镂空 M，薄荷青 #70D6BC。主标、白色、symbolic 三版 SVG 放在 branding/icons/。不需要守护进程。
+
+## 免构建使用
+
+便携包解压后进入 mote-branding-0.1.0-2，执行 `./mote-fetch small`。需要系统已安装 fastfetch；无需 sudo。也可直接取用 icons/ 和 crystal/ 下的 SVG。便携包不含系统身份文件，不写用户配置；后面的构建步骤只适用于源码仓库。
+
+### Fastfetch 三平台
+
+使用原版 [Fastfetch](https://github.com/fastfetch-cli/fastfetch/releases)，便携包不捆绑二进制。先用 `fastfetch --version` 确认已在 PATH。解压 ZIP 后在包含 mote-fetch 的目录运行：
+
+|平台|运行|小尺寸 / 字符模式|
+|---|---|---|
+|Windows PowerShell| `.\mote-fetch.ps1` | `.\mote-fetch.ps1 small` 或 `.\mote-fetch.ps1 ascii` |
+|macOS、Linux| `./mote-fetch` | `./mote-fetch small` 或 `./mote-fetch ascii` |
+|Mote Live / 新装系统| `fastfetch` | `mote-fetch small` 或 `mote-fetch ascii` |
+
+Windows 若脚本策略禁止运行，无需调整策略，直接执行：
+`fastfetch --config ".\fastfetch\config.jsonc" --logo ".\fastfetch\logo.txt"`。终端缺字时将 logo.txt 换成 ascii.txt。Unix 解压工具若未保留执行权限可用 `sh ./mote-fetch`。其他系统仍显示真实 OS，不安装 os-release；删除解压目录即可移除。Mote 由镜像包清单和系统默认配置接入，不修改 shell 启动文件。已有用户配置优先；想强制显示图案用 mote-fetch。
 
 ## 直接预览
 
@@ -37,3 +54,35 @@ tests/branding-arch
 ## 系统图标
 
 [Crystal 1.0 设计规范](branding/crystal/DESIGN.md) · [图标定稿](branding/crystal/Crystal-Icons.png)
+
+Arch 包提供 hicolor/scalable 下的图标，应用的 desktop 文件使用无扩展名的 Icon 值：
+
+|目录|名称|
+|---|---|
+|apps|mote-files、mote-settings、mote-store、mote-terminal|
+|actions|mote-search-symbolic|
+|status|mote-battery-symbolic、mote-volume-symbolic、mote-wifi-symbolic|
+
+不覆盖同类上游图标，也不绑定默认应用。光标和字体独立交付。源码仓库运行 `scripts/export-branding` 在 dist/ 生成 ZIP、tar.gz 和 SHA256（需 zip、tar）；摘要用于完整性检查，不代替发布签名。修改包时同步核对发行版仓库的同名 PKGBUILD、构建脚本、资源和测试。
+
+新自研增量适用 branding/MOTE-LICENSE.txt；与 mote-design 既有 MIT 版本共用的 Crystal 素材保留 branding/MIT-legacy.txt。便携包将两份声明放在解压根目录，Arch 包安装至 /usr/share/licenses/mote-branding/。不改变已有授权。
+
+## 在线体验 · v0.1.0-2
+
+发布后从 GitHub Release 下载对应脚本，先查看脚本再运行。需要已安装 fastfetch；仅在临时目录解压，结束清理，不写 PATH、不提权。公开直链要求仓库公开；私有仓库请登录后下载 ZIP，使用上面的离线方式。
+
+macOS / Linux（需要 curl、tar、shasum 或 sha256sum）：
+
+```sh
+curl -fL https://github.com/MotelinuxOS/mote-branding/releases/download/v0.1.0-2/mote-online.sh -o mote-online.sh
+sh mote-online.sh small
+```
+
+Windows PowerShell：
+
+```powershell
+Invoke-WebRequest https://github.com/MotelinuxOS/mote-branding/releases/download/v0.1.0-2/mote-online.ps1 -OutFile mote-online.ps1
+.\mote-online.ps1 small
+```
+
+参数可换为 logo、small 或 ascii。脚本锁定本次发布包的 SHA256，下载失败或摘要不符时停止。摘要不替代可信签名；不要运行不明来源的脚本。

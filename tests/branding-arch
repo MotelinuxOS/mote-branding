@@ -3,6 +3,9 @@
 set -euo pipefail
 pacman -Qk mote-branding
 pacman -Qo /usr/lib/os-release
+for f in apps/mote-{files,settings,store,terminal} actions/mote-search-symbolic status/mote-{wifi,battery,volume}-symbolic; do
+    [[ -s /usr/share/icons/hicolor/scalable/$f.svg ]]
+done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
