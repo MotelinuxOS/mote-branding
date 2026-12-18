@@ -33,3 +33,7 @@ tests/branding-arch
 - 桌面图标名 mote-logo、mote-logo-symbolic、mote-logo-white。安装器使用 /usr/share/icons/hicolor/scalable/apps/mote-logo.svg，深色背景可选白版。无 SVG 支持时用 hicolor 下 16、24、32、48、64、128、256、512 像素 PNG。安装器未接入前不宣称已展示。
 - /usr/share/mote/os-release 是候选身份文件，不是生效位置。品牌包不接管 /usr/lib/os-release 或 /etc/os-release。未来镜像构建阶段分别核实 Live 和目标根中这两处的包归属与符号链接；只有 /etc/os-release 无包归属且无现有本地配置时，才由镜像层在该位置创建指向 /usr/share/mote/os-release 的相对链接 ../usr/share/mote/os-release。遇到冲突停止，不沿链接写入。移除品牌包前先恢复原链接状态。
 - 上线验收：在 Live、安装后首次启动、完整升级后分别运行 tests/branding-arch，核对 /etc/os-release 中 ID=mote、ID_LIKE=arch、LOGO=mote-logo，检查 fastfetch 的 OS 行与实际桌面、安装器截图。普通 Arch 仅安装品牌包仍应报告 Arch。上游 Fastfetch 内置识别另行申请。
+
+## 系统图标
+
+[Crystal 1.0 设计规范](branding/crystal/DESIGN.md) · [图标定稿](branding/crystal/Crystal-Icons.png)
