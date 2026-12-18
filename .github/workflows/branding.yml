@@ -1,0 +1,39 @@
+name: Branding
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: branding-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:base
+    steps:
+      - name: Prepare disposable Arch environment
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git perl librsvg hicolor-icon-theme fastfetch shellcheck
+          useradd -m builder
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check scripts and package as unprivileged user
+        shell: bash
+        run: |
+          set -eu
+          install -d -o builder -g builder /home/builder/project
+          cp -R branding packages scripts tests /home/builder/project/
+          cd /home/builder/project
+          runuser -u builder -- shellcheck -x branding/mote-fetch scripts/build-branding tests/branding tests/branding-arch
+          runuser -u builder -- tests/branding
+          runuser -u builder -- scripts/build-branding --noconfirm
+      - name: Install and verify in container
+        run: |
+          cd /home/builder/project
+          pacman -U --noconfirm dist/mote-branding-*.pkg.tar.zst
+          runuser -u builder -- tests/branding-arch
