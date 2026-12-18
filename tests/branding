@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if command -v sha256sum >/dev/null; then
+    sha256=(sha256sum)
+else
+    sha256=(shasum -a 256)
+fi
 cd "$(dirname "$0")/.."
 root=$PWD
 work=$(mktemp -d)
@@ -12,7 +17,7 @@ cp branding/icons/mote-logo{,-symbolic,-white}.svg branding/fastfetch/{logo.txt,
     branding/{MOTE-LICENSE,MIT-legacy}.txt branding/{mote-fetch,os-release} "$work/src/"
 cd "$work/src"
 for i in "${!source[@]}"; do
-    printf '%s  %s\n' "${sha256sums[i]}" "${source[i]}" | shasum -a 256 -c -
+    printf '%s  %s\n' "${sha256sums[i]}" "${source[i]}" | "${sha256[@]}" -c -
 done
 build
 package

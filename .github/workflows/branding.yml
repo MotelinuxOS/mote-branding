@@ -38,7 +38,7 @@ jobs:
           mkdir -p dist
           cp /home/builder/project/dist/*.zip* dist/
           cd dist
-          shasum -a 256 -c *.zip.sha256
+          sha256sum -c *.zip.sha256
           unzip -q '*.zip' -d 'Mote preview'
           for mode in logo small ascii; do
             "Mote preview"/mote-*/mote-fetch "$mode" --pipe false -s os > result
