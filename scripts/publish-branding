@@ -1,24 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export GH_PAGER=cat GIT_PAGER=cat GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0
 repo=MotelinuxOS/mote-branding
-tag=v0.1.0-2
-base=dist/mote-branding-0.1.0-2
-[[ $(git branch --show-current) == main ]]
-git diff --quiet HEAD --
-gh auth status >/dev/null
-gh repo view "$repo" --json visibility -q .visibility
+source packages/mote-branding/PKGBUILD
+tag="v$pkgver-$pkgrel"
+sha=$(git rev-parse HEAD)
+ref="refs/tags/$tag"
+[[ $(git branch --show-current) == main ]] || { echo 'Switch to main first.' >&2; exit 1; }
+git diff --quiet HEAD -- || { echo 'Commit tracked changes first.' >&2; exit 1; }
+case "$(git remote get-url --push origin)" in
+    "https://github.com/$repo.git"|"https://github.com/$repo"|"git@github.com:$repo.git") ;;
+    *) echo 'Unexpected push destination.' >&2; exit 1 ;;
+esac
+visibility=$(gh repo view "$repo" --json visibility -q .visibility)
+echo "Repository: $repo ($visibility)"
+if [[ $visibility != PUBLIC ]]; then
+    echo 'Private downloads require repository access. Anonymous online scripts will not work.'
+fi
+remote=$(git ls-remote --refs origin "$ref")
+if [[ -n $remote ]]; then
+    echo "Tag already exists: $tag. Not overwriting or republishing."
+    echo "https://github.com/$repo/releases/tag/$tag"
+    echo "https://github.com/$repo/actions/workflows/branding.yml"
+    exit 1
+fi
 tests/branding
 scripts/export-branding
-git push origin main
-sha=$(git rev-parse HEAD)
-for _ in {1..12}; do
-    run=$(gh run list -R "$repo" -w branding.yml --commit "$sha" --event push --limit 1 --json databaseId -q '.[0].databaseId // empty')
-    [[ -n $run ]] && break
-    sleep 5
-done
-[[ -n $run ]] || { echo 'No CI run for this commit' >&2; exit 1; }
-gh run watch "$run" -R "$repo" --exit-status
-gh release create "$tag" -R "$repo" --target "$sha" --title "Mote Branding $tag" \
-    --notes 'Fastfetch · Windows / macOS / Linux. Requires Fastfetch. Includes portable assets and temporary preview scripts.' \
-    "$base".{zip,zip.sha256,tar.gz,tar.gz.sha256} dist/mote-online.{sh,ps1}
+if git show-ref --verify --quiet "$ref"; then
+    [[ $(git rev-parse "$ref^{commit}") == "$sha" ]] || { echo 'Local tag points at another commit.' >&2; exit 1; }
+else
+    git tag -a "$tag" "$sha" -m "Mote Branding $tag"
+fi
+git push --atomic origin "$sha:refs/heads/main" "$ref:$ref"
+echo "Pushed $tag. GitHub Actions will publish after all tests pass. You can close this terminal."
+echo "Status: https://github.com/$repo/actions/workflows/branding.yml"
+echo "Source: https://github.com/$repo/archive/refs/tags/$tag.zip"
+echo "Release (after CI): https://github.com/$repo/releases/tag/$tag"
